@@ -1,5 +1,5 @@
 """Builds the TechVestVentures AI Job Displacement Graphs site from the charts in focus/jobs/ (captions from the Risk Graphs records, sources linked). Numbers come only from the linked sources."""
-import os,sys,shutil,json,glob
+import os,sys,shutil,json,glob,re
 sys.path.insert(0,'/workspace/risk-watcher/graphs-site');sys.path.insert(0,'/workspace/risk-watcher');os.chdir(os.path.dirname(os.path.abspath(__file__)))
 from common import *
 T="TechVestVentures AI Job Displacement Graphs";J="/workspace/risk-watcher/focus/jobs/"
@@ -72,12 +72,19 @@ for k,lab,note,fs in TABS:
 import weekly_lib as WL
 common_mod=sys.modules["common"];common_mod.CSS+=WL.GRID_CSS
 kc=WL.charts("AI Jobs")
-if kc:
-    b='<h2 class="desk">Karp Claims</h2><div class="wk">A widely viewed Finance Bureau video (Nov 7, 2026) retells Palantir CEO Alex Karp’s view that only two groups have a safe future in the AI economy: people with vocational training and neurodivergent thinkers. These charts test those claims against official data, one by one; where the data do not support a claim, the caption says so.</div>'
-    b+="\n".join(WL.fig(c,E,save_img) for c in kc)
-    for c in kc:
+KARP_INTRO='<h2 class="desk">Karp Claims</h2><div class="wk">A widely viewed Finance Bureau video (Nov 7, 2026) retells Palantir CEO Alex Karp’s view that only two groups have a safe future in the AI economy: people with vocational training and neurodivergent thinkers. These charts test those claims against official data, one by one; where the data do not support a claim, the caption says so.</div>'
+INTROS={"Karp Claims":KARP_INTRO,
+        "Since ChatGPT":'<h2 class="desk">Since ChatGPT</h2><div class="wk">Which occupations shrank or grew after ChatGPT launched on Nov 30, 2022, from the BLS Occupational Employment and Wage Statistics survey, with the pre-ChatGPT trend shown for comparison.</div>'}
+KEYS={"Karp Claims":"karp","Since ChatGPT":"since-chatgpt"}
+groups={}
+for c in kc: groups.setdefault((c.get("tabs") or ["Karp Claims"])[0],[]).append(c)
+for lab,cs in groups.items():
+    key=KEYS.get(lab) or re.sub(r"[^a-z0-9]+","-",lab.lower()).strip("-")
+    b=INTROS.get(lab,f'<h2 class="desk">{E(lab)}</h2>')
+    b+="\n".join(WL.fig(c,E,save_img) for c in cs)
+    for c in cs:
         for l,u in c["sources"]: src.setdefault(u,l)
-    n+=len(kc);w("karp","Karp Claims",b)
+    n+=len(cs);w(key,lab,b)
 w("sources","Sources",f'<h2 class="desk">Sources ({len(src)} links)</h2><p>All charts were drawn by TechVestVentures from the data linked below. Published third-party values are cited as such in each caption.</p><ul class="src">'+"".join(f'<li>{E(l)}: <a href="{E(u)}">{E(u)}</a></li>' for u,l in src.items())+"</ul>")
 import common
 common.CSS+="""
